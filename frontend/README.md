@@ -1,101 +1,245 @@
+# VoxBaobab Frontend
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+**A mobile-first PWA for contributors, reviewers and AI builders.**
 
-## Getting Started
+The frontend is the user-facing layer of VoxBaobab, an open data marketplace on the [Stellar](https://stellar.org) network for African languages. Contributors record and label data, reviewers check submissions, and AI builders browse, preview and licence datasets.
 
-First, run the development server:
+> **Status:** early-stage / pre-alpha. The design below is the target scope. Everything runs on **Stellar Testnet** only and has **not been audited**. VoxBaobab handles voice data, which is sensitive personal data. Read the [Privacy and consent](../README.md#privacy-and-consent) section in the root README before deploying anything.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Table of contents
+
+1. [Frontend overview](#frontend-overview)
+2. [User experiences](#user-experiences)
+3. [Architecture](#architecture)
+4. [Tech stack](#tech-stack)
+5. [Project structure](#project-structure)
+6. [Getting started](#getting-started)
+7. [Configuration](#configuration)
+8. [Testing](#testing)
+9. [Security](#security)
+10. [Contributing](#contributing)
+11. [License](#license)
+
+---
+
+## Frontend overview
+
+The frontend is a Next.js PWA designed for low-end phones and unreliable connections. It provides:
+
+- Mobile-first recording and task flows
+- Offline recording and background upload
+- Consent and revocation dashboards
+- Earnings, task history and streaks
+- Reviewer queues and reputation
+- Dataset catalogue, previews and licence downloads
+- Wallet connection and XLM payment status
+
+The frontend never stores users' secret keys for Freighter users. A starter wallet uses secure, encrypted custody with clear export options.
+
+---
+
+## User experiences
+
+### Contributors
+
+- Sign up with a phone number or email
+- Pick a language and dialect
+- Complete a short voice profile
+- Record read-aloud and free-speech prompts
+- Translate, transcribe and label data
+- See accepted work, earnings, task history and streaks
+- View every clip's consent uses, release inclusions and revocation status
+
+### Reviewers
+
+- Review clips, translations and transcripts
+- Accept, reject or fix work with a reason
+- See reputation and higher-paying review access
+- Appeal decisions through the language-lead flow
+
+### AI builders
+
+- Browse datasets by language, dialect, hours, speaker diversity and quality
+- Preview samples
+- Create campaigns with budgets and coverage targets
+- Download versioned releases
+- Verify Merkle roots
+- Pay licence fees and receive signed licence terms and consent reports
+
+### Community
+
+- Language leaderboards and milestone badges
+- Community language leads and dialect experts
+- Public transparency for payouts, hours collected, coverage and royalty splits
+
+---
+
+## Architecture
+
+```text
+PWA client (Next.js)
+    │ HTTPS / WebSocket
+    ▼
+NestJS API
+    │
+    ├── PostgreSQL
+    ├── Redis
+    ├── Object storage
+    └── Stellar / Soroban
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **PWA client:** recording, tasks, offline queue, wallet and dashboards.
+- **API:** accounts, tasks, reviews, campaigns, catalogue and licences.
+- **Storage:** encrypted audio is stored off-chain.
+- **Blockchain:** hashes, consent metadata, campaign state, releases and royalty claims go on-chain.
+
+---
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js, App Router |
+| UI | React, TypeScript, Tailwind CSS |
+| PWA | Web App Manifest, service worker, offline support |
+| Audio | MediaRecorder API, Opus/WebM |
+| Wallet | Freighter, starter wallet |
+| Auth | Phone or email login, SEP-10 wallet sign-in |
+| Data fetching | Fetch API, WebSocket |
+| Tooling | pnpm workspaces, ESLint, Prettier, Vitest, Playwright |
+
+---
+
+## Project structure
+
+```text
+frontend/
+├── app/                    # App Router pages and layouts
+├── components/             # Shared and feature UI
+├── lib/                    # API clients, auth, wallet and utilities
+├── public/                 # Icons and PWA assets
+├── e2e/                    # Playwright flows
+├── .env.example
+└── README.md
+```
+
+The exact module names may evolve during pre-alpha. The responsibilities above are the target scope.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 20+
+- pnpm
+- A running VoxBaobab backend
+- A Stellar Testnet account
+- The Freighter wallet extension for optional wallet connection
+
+### Install
+
+```bash
+cd frontend
+pnpm install
+cp .env.example .env.local
+```
+
+### Run
+
+```bash
+pnpm dev
+```
+
+Open http://localhost:3000.
+
+### Build
+
+```bash
+pnpm build
+pnpm start
+```
+
+---
 
 ## Configuration
 
-Copy `frontend/.env.example` to `frontend/.env.local` and adjust the values
-for your environment. Documented variables include:
+```bash
+# Backend
+NEXT_PUBLIC_API_URL=http://localhost:4000
+API_PROXY_TARGET=http://localhost:4000
 
-- `NEXT_PUBLIC_API_URL` - base URL of the backend API. In development the app
-  defaults to `http://localhost:6100` (the backend's configured port); in
-  production this variable is **required** and the build fails fast at request
-  time when it is missing.
-- `API_PROXY_TARGET` (server-only, optional) - backend origin for the Next.js
-  same-origin `/api/*` rewrite and `/socket.io/*` proxy. Set
-  `NEXT_PUBLIC_API_URL` to `https://app.example.com/api` when using this proxy.
-  The browser then receives the API's host-only auth cookie on the frontend
-  origin, where middleware can read it.
-- `NEXT_PUBLIC_APP_URL` - canonical origin of this frontend (defaults to
-  `https://managehub.app`).
-- `NEXT_PUBLIC_SENTRY_*`, `NEXT_PUBLIC_GOOGLE_VERIFICATION` - optional
-  observability and search-console settings.
-- `SESSION_COOKIE_VISIBLE` (server-only) - set to `false` when the API cookie
-  is not sent to the frontend origin; `middleware.ts` then does nothing and the
-  client guards (`GET /auth/me`) decide.
+# App
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 
-The frontend never needs the backend's `JWT_SECRET`: the middleware only checks
-that a session cookie exists.
+# Optional
+NEXT_PUBLIC_SENTRY_DSN=
+NEXT_PUBLIC_GOOGLE_VERIFICATION=
+```
 
-For a separately hosted API, use this same-origin proxy or set the backend's
-`COOKIE_DOMAIN` to the shared parent domain (for example, `.example.com` for
-`app.example.com` and `api.example.com`). In the latter setup, use the HTTPS
-API URL for `NEXT_PUBLIC_API_URL` and allow the frontend origin in backend
-`CORS_ORIGINS`. The proxy deployment is covered by the Playwright payment
-flow, including a protected-page reload.
+The frontend never needs the backend's `JWT_SECRET`. Authentication cookies are attached by the browser and validated by the backend.
 
-## Frontend foundations
+For a separately hosted API, set `NEXT_PUBLIC_API_URL` to the API origin and allow the frontend origin in backend CORS settings. For a same-origin proxy, set `API_PROXY_TARGET` and use the frontend's `/api` path for `NEXT_PUBLIC_API_URL`.
 
-- Visit `/components` for the shared component catalog.
-- Run `npm run build:analyze` to opt into the Next bundle analyzer. The analyzer
-  is disabled for normal development and builds.
-- PWA metadata is exposed through `/manifest.webmanifest`; update
-  `app/manifest.ts` when icons or install behavior change.
-- Sentry error monitoring (what is reported, how to configure the DSN and
-  sample rates, and what is scrubbed before sending) is documented in
-  [SENTRY_SETUP.md](./SENTRY_SETUP.md).
-- A baseline Content-Security-Policy and related security headers are applied
-  to every route from `lib/csp.ts`. If you add a third-party script, font or
-  API origin, allow it there or the browser will block it.
+---
 
-## Running Tests
+## Testing
 
-### Unit and Component Tests (Vitest + React Testing Library)
+### Unit and component tests
 
-- **Run unit & component tests once:**
-  ```bash
-  npm test
-  ```
+```bash
+pnpm test
+pnpm test:watch
+pnpm test:cov
+```
 
-- **Run tests in watch mode:**
-  ```bash
-  npm run test:watch
-  ```
+### End-to-end tests
 
-- **Run tests with coverage reporting:**
-  ```bash
-  npm run test:cov
-  ```
+```bash
+pnpm test:e2e
+```
 
-### End-to-End Tests (Playwright)
+Tests should cover:
 
-- **Run E2E tests:**
-  ```bash
-  npm run test:e2e
-  ```
+- Recording and offline queue behaviour
+- Consent display and revocation
+- Authentication and protected routes
+- Wallet connection and transaction status
+- Reviewer acceptance and rejection flows
+- Dataset preview, release verification and licence flows
+- Low-end phone and unreliable-network behaviour
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Security
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Keys:** the app never stores Freighter secret keys. Starter-wallet custody is encrypted and exportable.
+- **Consent:** consent uses, revocation and honest limits are shown clearly.
+- **Data minimisation:** speaker IDs are random and resettable; names and contact details are not included in datasets.
+- **Audio:** uploads use authenticated endpoints and short-lived signed URLs.
+- **Headers:** apply a baseline Content Security Policy and related security headers to every route.
+- **Third-party resources:** allow new scripts, fonts or API origins explicitly in the CSP.
+- **Contracts:** Testnet only, unit and property tests, and an independent audit before mainnet.
 
-## Deploy on Vercel
+The frontend is experimental software on a test network, provided as is without warranty.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
+
+## Contributing
+
+Contributions are welcome.
+
+1. Fork the repository and create a branch: `git checkout -b feat/my-frontend-change`
+2. Follow the code style (`pnpm lint`) and add tests for new behaviour.
+3. Keep API clients, authentication, PWA behaviour and accessibility in sync.
+4. Use clear commit messages and open a pull request describing what changed and why.
+
+Good areas to help include accessibility, low-end phone support, offline recording, consent translations, PWA UX and documentation. Native speakers of Nigerian languages are especially welcome to review prompts and consent wording. Please report security and privacy issues privately to the maintainers.
+
+---
+
+## License
+
+MIT, see [LICENSE](../LICENSE). Datasets published through the platform are licensed under the terms set by each release.

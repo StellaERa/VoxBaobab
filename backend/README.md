@@ -1,250 +1,306 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# VoxBaobab Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+**The API, workers and indexer behind the VoxBaobab marketplace.**
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+The backend is the server-side layer of VoxBaobab, an open data marketplace on the [Stellar](https://stellar.org) network for African languages. It manages accounts, tasks, reviews, campaigns, consent, dataset releases, licences and payments.
 
-## Description
+> **Status:** early-stage / pre-alpha. The design below is the target scope. Everything runs on **Stellar Testnet** only and has **not been audited**. VoxBaobab handles voice data, which is sensitive personal data. Read the [Privacy and consent](../README.md#privacy-and-consent) section in the root README before deploying anything.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+---
 
-## Project setup
+## Table of contents
 
-```bash
-$ npm install
+1. [Backend overview](#backend-overview)
+2. [Core responsibilities](#core-responsibilities)
+3. [Architecture](#architecture)
+4. [Tech stack](#tech-stack)
+5. [Project structure](#project-structure)
+6. [Getting started](#getting-started)
+7. [Environment variables](#environment-variables)
+8. [Database](#database)
+9. [Testing](#testing)
+10. [Security](#security)
+11. [Contributing](#contributing)
+12. [License](#license)
+
+---
+
+## Backend overview
+
+The backend connects the PWA to PostgreSQL, Redis, object storage, Stellar and the Soroban contracts. It is responsible for application state and orchestration, while the contracts provide auditable on-chain records for campaign budgets, consent, releases and royalties.
+
+The backend should keep the following data:
+
+- Accounts and contributor speaker profiles
+- Campaigns, tasks and submissions
+- Reviews, quality scores and reputation
+- Consent records and revocation state
+- Dataset manifests and release versions
+- Licence records and royalty claims
+- Payment and transaction records
+
+---
+
+## Core responsibilities
+
+### Accounts and authentication
+
+- Phone or email sign-up and login
+- SEP-10 wallet sign-in
+- Starter wallet creation and optional Freighter connection
+- JWTs, session cookies and role-based access
+
+### Tasks and submissions
+
+- Read aloud, free speech, translation, transcription and label tasks
+- Offline upload reconciliation
+- Submission hashes, duration and quality scores
+- Duplicate audio and speaker-verification checks
+
+### Reviews and quality
+
+- Review queue and consensus decisions
+- Automatic audio checks and speech-to-text checks
+- Reviewer reputation and hidden gold-standard items
+- Appeals and language-lead decisions
+
+### Campaigns and scarcity
+
+- Buyer campaigns, coverage targets and budgets
+- Coverage map updates
+- Scarcity-priced bounty calculations
+- Campaign budget caps and refunds
+
+### Consent and releases
+
+- Versioned consent text and permitted scopes
+- Clip consent records and revocation
+- Dataset manifests and Merkle roots
+- Revoked-clip exclusion from future releases
+
+### Payments and royalties
+
+- Campaign bounty payments in XLM
+- Licence payments in XLM or USDC
+- Platform and reviewer shares
+- Merkle-proof royalty claims
+- Payment and transaction audit records
+
+---
+
+## Architecture
+
+```text
+PWA client
+    │ HTTPS / WebSocket
+    ▼
+NestJS API
+    │
+    ├── PostgreSQL + Prisma
+    ├── Redis + BullMQ
+    ├── S3-compatible object storage
+    ├── Stellar SDK / Soroban RPC / Horizon
+    └── Workers
+         ├── audio QC
+         ├── ASR checks
+         ├── duplicate / speaker checks
+         ├── scarcity engine
+         └── release builder
 ```
 
-## Database migrations
+- **API:** accounts, tasks, reviews, campaigns, catalogue, licences and consent.
+- **Workers:** audio checks, transcription checks, duplicate and speaker detection, scarcity pricing and release building.
+- **Indexer:** syncs contract events for bounties, consent changes and royalty claims.
+- **Storage:** encrypted audio and manifests are stored off-chain; hashes and metadata go on-chain.
 
-The application never synchronizes entity changes to the database at startup.
-Apply the checked-in migrations before starting an environment:
+---
 
-```bash
-npm run migration:run
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Runtime | Node.js, TypeScript |
+| Framework | NestJS |
+| Database | PostgreSQL, Prisma |
+| Cache and queues | Redis, BullMQ |
+| Storage | S3-compatible object storage, encrypted at rest |
+| Blockchain | Stellar SDK, Soroban RPC, Horizon |
+| Contracts | Rust, Soroban |
+| Audio tooling | ffmpeg, Open speech-to-text models |
+| ML tooling | Audio fingerprinting, speaker embeddings |
+| Auth | Phone or email login, JWT, SEP-10 wallet sign-in |
+| Tooling | pnpm workspaces, ESLint, Prettier, Vitest, GitHub Actions |
+
+---
+
+## Project structure
+
+```text
+backend/
+├── src/
+│   ├── auth/                 # Login, registration and wallet sign-in
+│   ├── campaigns/            # Buyer campaigns and coverage targets
+│   ├── tasks/                # Task catalogue and submissions
+│   ├── reviews/              # Review queue and consensus
+│   ├── consent/              # Consent records and revocation
+│   ├── releases/             # Dataset manifests and Merkle roots
+│   ├── payments/             # Bounties, licences and royalties
+│   ├── workers/              # Audio QC and background jobs
+│   └── database/             # Prisma schema and migrations
+├── scripts/
+├── .env.example
+└── README.md
 ```
 
-Create a migration after changing an entity (replace `DescriptiveName` with a
-meaningful name), inspect the generated file, and commit it with the entity
-change:
+The exact module names may evolve during pre-alpha. The responsibilities above are the target scope.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 20+
+- pnpm
+- PostgreSQL 15+
+- Redis
+- ffmpeg
+- A Stellar Testnet account
+
+### Install
 
 ```bash
-npm run migration:generate -- src/migrations/DescriptiveName
+cd backend
+pnpm install
+cp .env.example .env
 ```
 
-To undo the most recently applied migration in a local/development database:
+### Run
 
 ```bash
-npm run migration:revert
+pnpm start:dev
 ```
 
-The commands use `src/database/data-source.ts` and the same environment
-variables as the application (`DATABASE_HOST`, `DATABASE_PORT`,
-`DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_NAME`, `DATABASE_SSL`, and
-`DATABASE_SSL_CA`). Do not use `synchronize` or edit an already-applied migration.
+- API: http://localhost:4000
+- WebSocket: the API origin
 
-### Postgres TLS
-
-Managed Postgres services (RDS, Azure, Heroku, Neon, ...) require TLS. Set
-`DATABASE_SSL` to `require` or `verify-full` and, for certificate verification,
-`DATABASE_SSL_CA` to the provider's CA bundle in PEM form (inlined, not a path).
-Both the API and the migration CLI build their `ssl` options through the shared
-`src/database/database-ssl.ts`, so they always agree. When `DATABASE_SSL` is
-unset, production defaults to `require` and other environments to `disable`. An
-invalid mode or a `DATABASE_SSL_CA` that is not a PEM document fails fast at
-boot/CLI start with a clear error.
-
-## Authentication
-
-The backend issues its own JWTs through `POST /auth/register` and
-`POST /auth/login`. Tokens are signed with `JWT_SECRET` and then verified by
-the HTTP guard and the payments socket gateway.
-
-**Secure token storage**: JWTs are delivered to the browser via an
-`httpOnly` cookie (`accessToken`) with `SameSite=strict` and `Secure` in
-production. Because the cookie is `httpOnly`, it is not accessible to
-JavaScript, which removes XSS as a token-theft vector. The frontend makes
-same-origin requests and relies on the browser to attach the cookie
-automatically; no `Authorization` header is built from client-side state.
-
-## Rate limiting
-
-The global `ThrottlerGuard` allows 100 requests per minute per client by
-default (individual routes lower this with `@Throttle`). Its counters are
-stored in Redis (`REDIS_HOST`/`REDIS_PORT`/`REDIS_PASSWORD`/`REDIS_DB`) rather
-than per-process memory, so **all replicas share one counter per client** and
-counters survive deploys. If Redis is unreachable the API fails open — requests
-are allowed and a warning is logged — rather than failing to boot or rejecting
-traffic.
-
-Behind a reverse proxy or load balancer, set `TRUST_PROXY` (e.g. `TRUST_PROXY=1`
-for one hop, or `loopback`) so the throttler keys on the client IP from
-`X-Forwarded-For` instead of the proxy IP. Leave it unset when the app is
-directly exposed: trusting `X-Forwarded-For` without a proxy in front would let
-clients spoof it and rotate through fresh buckets. See
-`src/common/trust-proxy.ts`.
-
-## Password policy
-
-`POST /auth/register` enforces a password policy: at least 8 characters, at most
-72 (bcrypt ignores bytes past 72, so longer passwords would collide), and not one
-of the most common passwords. Violations return `400` with a clear message. The
-rules live in `src/auth/dto/password-policy.ts` so a future reset-password DTO
-can reuse them.
-
-## Compile and run the project
+### Build
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+pnpm build
+pnpm start:prod
 ```
 
-## Run tests
+---
+
+## Environment variables
 
 ```bash
-# unit tests
-$ npm run test
+# App
+API_URL=http://localhost:4000
+JWT_SECRET=change-me
 
-# e2e tests
-$ npm run test:e2e
+# Database and queues
+DATABASE_URL=postgresql://user:pass@localhost:5432/voxbaobab
+REDIS_URL=redis://localhost:6379
 
-# test coverage
-$ npm run test:cov
+# Storage
+S3_ENDPOINT=
+S3_BUCKET=
+S3_ACCESS_KEY=
+S3_SECRET_KEY=
+AUDIO_ENCRYPTION_KEY=       # keep in a secrets manager
+
+# Stellar
+STELLAR_NETWORK=testnet
+HORIZON_URL=https://horizon-testnet.stellar.org
+SOROBAN_RPC_URL=https://soroban-testnet.stellar.org
+BOUNTY_POOL_CONTRACT_ID=
+CONSENT_REGISTRY_CONTRACT_ID=
+RELEASE_REGISTRY_CONTRACT_ID=
+ROYALTY_SPLITTER_CONTRACT_ID=
+RATE_SIGNER_SECRET=         # never commit
+
+# Scarcity engine
+SCARCITY_UPDATE_INTERVAL_MINUTES=60
+DEFAULT_K=1.5
+
+# Messaging
+SMS_API_KEY=
+EMAIL_API_KEY=
 ```
 
-## Inventory Items Module
+Never commit real keys. Use Testnet funds and test data only.
 
-This module manages consumable stock items (stationery, spare parts, printer cartridges, etc.).
+---
 
-### Features
+## Database
 
-- CRUD operations for inventory items
-- Stock movement tracking (IN/OUT)
-- Reorder level monitoring
-- Stock adjustment with reason tracking
-
-### API Endpoints
-
-- `POST /inventory-items` - Create a new inventory item
-- `GET /inventory-items` - Get all inventory items
-- `GET /inventory-items/:id` - Get a specific inventory item
-- `PUT /inventory-items/:id` - Update an inventory item
-- `DELETE /inventory-items/:id` - Delete an inventory item
-- `PUT /inventory-items/:id/stock` - Update stock quantity
-- `POST /inventory-items/:id/stock/add` - Add stock
-- `POST /inventory-items/:id/stock/remove` - Remove stock
-- `GET /inventory-items/:id/reorder-status` - Check if item is below reorder level
-- `GET /inventory-items/:id/stock-movements` - Get stock movement history
-
-### Entities
-
-#### InventoryItem
-- `id` - Primary key
-- `name` - Item name
-- `quantity` - Current stock quantity
-- `reorderLevel` - Minimum stock level before reorder alert
-- `createdAt` - Creation timestamp
-- `updatedAt` - Last update timestamp
-
-#### StockMovement
-- `id` - Primary key
-- `type` - Movement type (IN/OUT)
-- `quantity` - Quantity moved
-- `reason` - Reason for movement
-- `inventoryItem` - Reference to inventory item
-- `createdAt` - Movement timestamp
-
-## Credits Module — micropayment ledger & revenue distribution
-
-An internal double-entry credit ledger for high-frequency, low-value
-charges (per-minute resource usage, printing, meeting-room overage) that are
-too small to settle on-chain individually, plus a configurable multi-party
-revenue split engine and a batch settlement job that moves netted balances
-off-platform over the Soroban rail.
-
-- **Spend path** — `POST /credits/charge` debits a member's balance
-  synchronously with no rail or chain call in the hot path, refusing
-  anything that would breach the account's overdraft ceiling.
-- **Top-up path** — a CONFIRMED payment carrying
-  `metadata.purpose = "CREDIT_TOP_UP"` funds the payer's balance; one
-  payment funds many micro-charges.
-- **Split engine** — basis-point recipients validated to sum to exactly
-  100% at configuration time, allocated by the largest-remainder method so
-  rounding never loses or duplicates a minor unit.
-- **Settlement** — hourly netting into at most one on-chain transfer per
-  recipient, resumable after a crash and never marking a ledger entry
-  settled before the rail confirms the payout.
-
-Configuration lives under `CREDITS_*` in `.env.example`. For the schema,
-the overdraft and rounding policies, the failure semantics and the full API
-surface, see [Credits Module README](./src/credits/README.md).
-
-## Booking references
-
-`Payment.bookingId` is currently a forward-compatible booking reference used
-by the payment idempotency and exclusivity rules. The dedicated bookings/check
-in domain is not scaffolded in this repository yet, so the related env vars
-were removed until that work lands.
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Apply checked-in migrations before starting an environment:
 
 ```bash
-$ npm install -g mau
-$ mau deploy
+pnpm prisma migrate dev
+pnpm prisma db seed
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Create migrations after changing the Prisma schema:
 
-## Resources
+```bash
+pnpm prisma migrate dev --name descriptive_name
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+Do not use schema synchronization or edit an already-applied migration.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+---
 
-## Support
+## Testing
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+pnpm test
+pnpm test:e2e
+pnpm test:cov
+```
 
-## Stay in touch
+Tests should cover:
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- Authentication and role authorization
+- Task submission and offline upload reconciliation
+- Review consensus and reputation
+- Scarcity pricing and campaign budget caps
+- Consent recording and revocation
+- Contract ABI mappings and error handling
+- Licence and royalty claim flows
+- Payment idempotency and transaction recovery
+
+---
+
+## Security
+
+- **Keys:** the backend signer secret sits in a secrets manager with per-campaign and per-day limits.
+- **Payments:** funds are only paid from escrowed campaign budgets.
+- **Access control:** audio is served only through short-lived signed URLs.
+- **Authentication:** JWTs and cookies are validated on every protected route.
+- **Abuse prevention:** rate limits, duplicate and speaker checks, reward caps and moderation queues.
+- **Contracts:** unit and property tests, Testnet integration tests and an independent audit before mainnet.
+- **Data:** no audio, names or contact details go on-chain.
+
+The backend is experimental software on a test network, provided as is without warranty.
+
+---
+
+## Contributing
+
+Contributions are welcome.
+
+1. Fork the repository and create a branch: `git checkout -b feat/my-backend-change`
+2. Follow the code style (`pnpm lint`) and add tests for new behaviour.
+3. Keep API contracts, database migrations, workers and contract ABI mappings in sync.
+4. Use clear commit messages and open a pull request describing what changed and why.
+
+Good areas to help include audio quality checks, scarcity pricing, consent flows, accessibility, translations and documentation. Please report security and privacy issues privately to the maintainers.
+
+---
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+MIT, see [LICENSE](../LICENSE). Datasets published through the platform are licensed under the terms set by each release.

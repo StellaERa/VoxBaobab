@@ -1,172 +1,242 @@
-# Soroban Contracts — Backend Integration Reference
+# VoxBaobab Smart Contracts
 
-This directory contains the Soroban smart contract workspace for ManageHub.
+**Soroban contracts for transparent bounties, consent, releases and royalties.**
 
-## Backend ↔ Contract Interface
+The contract workspace is the on-chain layer of VoxBaobab, an open data marketplace on the [Stellar](https://stellar.org) network for African languages. Contracts record consent status, campaign budgets, dataset releases and royalty claims. Audio and personal data stay off-chain.
 
-The NestJS backend interacts with the `payment_escrow` contract via a hand-written client at
-[`backend/src/payments/soroban/escrow-contract.client.ts`](../backend/src/payments/soroban/escrow-contract.client.ts).
+> **Status:** early-stage / pre-alpha. The design below is the target scope. Everything runs on **Stellar Testnet** only and has **not been audited**. VoxBaobab handles voice data, which is sensitive personal data. Read the [Privacy and consent](../README.md#privacy-and-consent) section in the root README before deploying anything.
 
-### Required Entrypoints
+---
 
-The backend expects **exactly** these four public functions on the deployed contract:
+## Table of contents
 
+1. [Contract overview](#contract-overview)
+2. [Contract workspace](#contract-workspace)
+3. [Backend interface](#backend-interface)
+4. [On-chain and off-chain boundaries](#on-chain-and-off-chain-boundaries)
+5. [Tech stack](#tech-stack)
+6. [Getting started](#getting-started)
+7. [Environment variables](#environment-variables)
+8. [Testing](#testing)
+9. [Security](#security)
+10. [Contributing](#contributing)
+11. [License](#license)
+
+---
+
+## Contract overview
+
+The contract workspace implements the auditable parts of the VoxBaobab marketplace:
+
+- Campaign budgets and scarcity-priced bounty payments
+- Contributor consent records and revocation
+- Versioned dataset release manifests
+- Licence payments and per-clip royalty claims
+
+The contracts use hashes and metadata on-chain. Audio, names, contact details and consent text are stored off-chain.
+
+---
+
+## Contract workspace
+
+Written in Rust for Soroban:
+
+### `bounty-pool`
+
+Manages campaign escrow and accepted-task payments.
+
+- `create_campaign(buyer, token, budget, targets, params)`
+- `set_rates(campaign_id, rates)`
+- `pay_bounty(campaign_id, contributor, amount, clip_hash)`
+- `close_campaign(campaign_id)`
+
+The scarcity engine updates bounty rates within the campaign's configured minimum and maximum. A campaign budget cap limits spending, and closing a campaign refunds any remaining budget.
+
+### `consent-registry`
+
+Records consent for individual clips and allows contributors to revoke it.
+
+- `record(clip_hash, contributor, consent_version, scopes)`
+- `revoke(clip_hash)`
+- `status(clip_hash)`
+
+The registry stores the clip hash, contributor, consent version, permitted scopes, timestamp and revocation status. The consent text itself is hashed and versioned off-chain.
+
+### `release-registry`
+
+Publishes versioned dataset releases.
+
+- `publish(dataset_id, version, merkle_root, license_terms_hash)`
+
+The Merkle root lets anyone verify which clip hashes are in a release. Revoked clips are excluded from future releases.
+
+### `royalty-splitter`
+
+Records licence payments and lets contributors claim royalties.
+
+- `license(dataset_id, version, buyer, amount)`
+- `claim(dataset_id, version, contributor, amount, proof)`
+
+The platform and reviewer shares are taken first. A contributor claims their share with a Merkle proof weighted by clip duration and quality score.
+
+---
+
+## Backend interface
+
+The NestJS backend builds transactions, submits them to Stellar and indexes contract events. The backend must use the exact entrypoint names and argument types declared by each deployed contract.
+
+Contract events are indexed into PostgreSQL so the API can show:
+
+- Campaign and bounty payment status
+- Consent and revocation status
+- Dataset release versions
+- Licence payments and royalty claims
+
+The backend must never infer a contract state from a missing read result. Contract errors must remain distinguishable and be mapped to explicit API errors.
+
+---
+
+## On-chain and off-chain boundaries
+
+### On-chain
+
+- Clip and consent hashes
+- Consent version and permitted scopes
+- Contributor wallet addresses
+- Campaign identifiers and budget state
+- Bounty payment records
+- Release Merkle roots and licence terms hashes
+- Licence payment records and royalty claims
+
+### Off-chain
+
+- Audio files, encrypted at rest
+- Contributor names and contact details
+- Consent text and translations
+- Speaker profiles and task submissions
+- Coverage targets and scarcity calculations
+- Dataset manifests and clip metadata
+- Quality checks and reviewer decisions
+
+Once a buyer has downloaded a release, VoxBaobab cannot technically delete it from the buyer's systems. Revocation is enforced through licence terms, audit logs and exclusion from future releases.
+
+---
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Contracts | Rust, Soroban SDK |
+| Network | Stellar Testnet |
+| Wallet signing | Freighter or a starter wallet |
+| Backend integration | Stellar SDK, Soroban RPC, Horizon |
+| Testing | Rust unit tests, property tests and Testnet integration tests |
+| Tooling | Cargo, Stellar CLI, GitHub Actions |
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Rust and Cargo
+- The Stellar CLI
+- A Stellar Testnet account and identity
+- Testnet XLM for deployment fees
+
+### Build
+
+```bash
+cd contracts
+cargo build
 ```
-fn create(escrow_id: BytesN<32>, payer: Address, beneficiary: Address, amount: i128)
-fn release(escrow_id: BytesN<32>)
-fn refund(escrow_id: BytesN<32>)
-fn get_status(escrow_id: BytesN<32>) -> u32
+
+### Deploy a contract
+
+```bash
+cd contracts/bounty-pool
+stellar contract build
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/bounty_pool.wasm \
+  --source <your-identity> \
+  --network testnet
 ```
 
-| Method       | Backend caller                  | Purpose                                      |
-| ------------ | ------------------------------- | -------------------------------------------- |
-| `create`     | `buildCreateTx()`              | Lock funds in a new escrow                   |
-| `release`    | `buildReleaseTx()`             | Release escrowed funds to the beneficiary    |
-| `refund`     | `buildRefundTx()`              | Refund escrowed funds to the payer           |
-| `get_status` | `getEscrowStatus()` (simulate) | Read-only status check, never submitted      |
+Repeat for each contract and add the deployed contract IDs to the backend environment.
 
-### Status Code Mapping
+### Run
 
-The `get_status` return value maps to the backend's `EscrowStatus` enum
-([`escrow-status.enum.ts`](../backend/src/payments/soroban/escrow-status.enum.ts)):
+The contract workspace does not run as a long-lived local service. Build and deploy each contract to Stellar Testnet, then use the backend API and indexer to interact with it.
 
-| Raw `u32` | Contract State | Backend `EscrowStatus` |
-| --------- | -------------- | ---------------------- |
-| `1`       | Locked         | `LOCKED`               |
-| `2`       | Released       | `RELEASED`             |
-| `3`       | Refunded       | `REFUNDED`             |
-| `4`       | Completed (fully released in instalments) | - |
+---
 
-A missing escrow is **not** a status code: `get_status` returns
-`Err(Error::NotFound)`, which surfaces to clients as `Error(Contract, #1)`. The
-backend maps that error to `NOT_FOUND`.
+## Environment variables
 
-### Escrow terminal states (#2196)
+The contract workspace itself uses a Stellar identity and network selection through the Stellar CLI. The backend binds deployed contracts through these variables:
 
-- `Released` (`2`): the escrow was fully paid out by a single `release` call.
-- `Completed` (`4`): the escrow was fully paid out in instalments via `release_partial`.
-- If `release` is called after one or more partial releases, the remainder is transferred and the escrow currently settles as `Released` (`2`). Consumers must therefore treat both `2` and `4` as fully paid out and must not infer whether instalments happened from the status alone. Backend status mapping and ABI consumers should follow this rule consistently.
-
-### Error Codes
-
-`contracts/shared/error-codes.ts` exports separate enums for each contract;
-`backend/src/payments/soroban/contract-error-codes.spec.ts` verifies every
-numeric value against its Rust `Error` enum.
-
-| Code | `payment_escrow` error | Meaning |
-| ---- | --------------------- | ------- |
-| `1` | `NotFound` | No escrow exists for the id |
-| `2` | `AlreadyResolved` | The escrow is no longer `Locked` |
-| `3` | `InvalidAmount` | Amount must be positive |
-| `4` | `AlreadyExists` | An escrow with this id already exists |
-| `5` | `ArithmeticOverflow` | Checked arithmetic failed |
-| `6` | `AlreadyReleased` | The escrow has already been released |
-| `7` | `AlreadyRefunded` | The escrow has already been refunded |
-| `10` | `AlreadyInitialized` | Initialization has already completed |
-| `11` | `NotInitialized` | The contract has no admin yet |
-| `12` | `Unauthorized` | Caller is not authorized |
-| `13` | `Paused` | Creating escrows is paused |
-| `14` | `NoPendingAdmin` | No admin transfer is pending |
-| `20` | `AmountExceedsEscrow` | A partial release exceeds the locked amount |
-| `21` | `NothingToRefund` | Nothing remains to refund |
-| `22` | `TokenNotAllowed` | The token is not allow-listed |
-| `23` | `TransferShortfall` | Token transfer did not deliver the exact amount |
-
-| Code | `revenue_distribution` error | Meaning |
-| ---- | ----------------------------- | ------- |
-| `1` | `InvalidBasisPoints` | Shares do not total 10,000 basis points |
-| `2` | `NotConfigured` | No distribution configuration exists |
-| `3` | `Unauthorized` | Caller is not authorized |
-| `4` | `EmptyRecipients` | Recipient list is empty |
-| `5` | `ArithmeticOverflow` | Checked arithmetic failed |
-| `6` | `InvalidShare` | A recipient share is zero |
-| `7` | `InvalidAmount` | Amount must be positive |
-| `8` | `TokenNotAllowed` | The token is not allow-listed |
-| `9` | `TooManyBeneficiaries` | Recipient limit exceeded |
-| `10` | `AlreadyInitialized` | Initialization has already completed |
-| `11` | `NotInitialized` | The contract has no admin yet |
-| `12` | `NoPendingAdmin` | No admin transfer is pending |
-| `13` | `DuplicateBeneficiary` | A recipient address is duplicated |
-
-### Amount Units and Token Decimals
-
-`amount` is an `i128` in **the escrowed token's smallest unit**, not fiat minor
-units. The backend stores fiat amounts in minor units (cents); it must convert
-to token units before building the transaction:
-
-```
-token_units = round_half_up(fiat_minor_units * 10^token_decimals / 10^fiat_decimals / rate)
+```bash
+STELLAR_NETWORK=testnet
+HORIZON_URL=https://horizon-testnet.stellar.org
+SOROBAN_RPC_URL=https://soroban-testnet.stellar.org
+BOUNTY_POOL_CONTRACT_ID=
+CONSENT_REGISTRY_CONTRACT_ID=
+RELEASE_REGISTRY_CONTRACT_ID=
+ROYALTY_SPLITTER_CONTRACT_ID=
+RATE_SIGNER_SECRET=         # never commit
 ```
 
-Rounding is applied once, on the backend, to the token amount; the contract
-never rounds. Most Stellar assets use 7 decimals.
+Never commit real keys. Use Testnet funds and test data only.
 
-Worked example: 50.00 USD paid in a token pegged 1:1 to USD with 7 decimals.
-The payment record holds `5000` (cents); `5000 * 10^7 / 10^2 = 500_000_000`
-token units, which is the `amount` passed to `create`. Partial releases use the
-same unit and satisfy `released <= amount`.
+---
 
-### Configuration Variables
+## Testing
 
-These environment variables bind the backend to the on-chain contract
-(see [`soroban-config.ts`](../backend/src/payments/soroban/soroban-config.ts)):
+```bash
+cd contracts
+cargo test
+cargo fmt --check
+cargo clippy -- -D warnings
+```
 
-| Variable                       | Description                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| `SOROBAN_ENABLED`              | `"true"` to activate the Stellar escrow rail; any other value disables it   |
-| `STELLAR_ESCROW_CONTRACT_ID`   | StrKey-encoded address of the deployed `payment_escrow` contract            |
-| `STELLAR_REVENUE_DISTRIBUTION_CONTRACT_ID` | StrKey-encoded address of the deployed `revenue_distribution` contract |
-| `STELLAR_NETWORK`              | Stellar network passphrase (e.g. `Test SDF Network ; September 2015`)       |
-| `STELLAR_RPC_URLS`             | Comma-separated Soroban RPC endpoints                                       |
-| `STELLAR_SECRET_KEY`           | Treasury/operator secret key for signing releases and refunds               |
-| `STELLAR_BENEFICIARY_ADDRESS`  | Default beneficiary Stellar address                                          |
+Every contract must be tested on Testnet, fuzzed and independently audited before any mainnet use. Tests should cover:
 
-When enabled, startup simulates `version()` on both configured contracts. A
-version mismatch or failed check disables the Soroban rail and reports the
-reason in `/health/dependencies`; update the deployed contracts or expected
-interface versions before enabling it.
+- Happy paths and terminal states
+- Unauthorized callers
+- Invalid amounts and arithmetic overflow
+- Revocation and consent status
+- Merkle proof validation
+- Campaign budget limits and refunds
+- Event emission and backend ABI compatibility
 
-### Escrow ID Derivation
-
-The backend derives escrow IDs as the **SHA-256 hash** of the `Payment` entity UUID,
-passed to the contract as `BytesN<32>`. See `escrow-submission.processor.ts` for the
-exact derivation.
-
-## Revenue distribution
-
-### Recipient transfer failures (#2197)
-
-`revenue_distribution::distribute` transfers to each recipient in sequence and is **all-or-nothing**: if any transfer fails (for example a missing trustline, a deauthorised/blocklisted account, or a contract recipient that traps), the whole invocation aborts and no recipient is paid. This prevents partial payouts but means one bad recipient can block distributions for everyone.
-
-**Recovery:** an admin should replace the failing recipient via `configure` (updating the split/configuration to remove or replace that address) and then retry `distribute`.
-
-## Arithmetic Safety (CT-73)
-
-Amount-handling paths must use checked arithmetic (`checked_add` / `checked_sub`) rather than raw `+` / `-`. `revenue_distribution` already does this for its basis-point sum. `payment_escrow` stores a single amount per escrow and performs no arithmetic on it today; when partial releases or batch totals are added they must use the same checked pattern inline.
-
-## Workspace Crates
-
-| Crate             | Purpose                              |
-| ----------------- | ------------------------------------ |
-| `payment_escrow`  | Escrow lifecycle (create → release / refund) |
-
-Additional crates (e.g. `resource_credits`, `staking_rewards`) should be added
-as workspace members in [`Cargo.toml`](Cargo.toml) as they are developed.
-
-## Tooling
-
-- `make build` / `make test` / `make deploy` / `make clean` — see the root
-  [`Makefile`](../Makefile) (CT-70).
-- `make audit` — CI-enforced authorization audit; see
-  [`scripts/audit_require_auth.sh`](../scripts/audit_require_auth.sh) (CT-72).
+---
 
 ## Security
 
-- [`SECURITY.md`](SECURITY.md) — trust model and pre-deployment checklist (CT-68).
-- [`UPGRADE.md`](UPGRADE.md) — contract upgrade/migration path (CT-69).
+- **Keys:** never commit secret keys or expose signer secrets to the frontend.
+- **Authorization:** every privileged entrypoint must verify the caller.
+- **Payments:** funds are only paid from escrowed campaign budgets.
+- **Arithmetic:** use checked arithmetic for amounts and totals.
+- **Revocation:** a contributor can revoke only their own clip consent.
+- **Audit:** unit tests, property tests, Testnet integration tests and an independent audit are required before mainnet.
+- **Data:** no audio, names, contact details or consent text go on-chain.
 
-## On-chain scope decisions
+The contracts are experimental software on a test network, provided as is without warranty.
 
-- **Settlement batches** (execute / retry / abandon) are modelled off-chain only, in the backend `settlement-batch.entity.ts`. There is no on-chain batch contract, so the placeholder `settlement_batch_lifecycle` tests were removed.
-- **Split allocation** property tests and the **escrow-to-distribution** integration test were placeholders with no assertions. They are removed until the behaviour they describe exists on-chain; add them back with real assertions (a `proptest` dev-dependency and both contracts registered in one `Env`) together with that feature.
-- `cargo test --workspace` now runs natively in CI together with `cargo fmt --check`, `cargo clippy -- -D warnings` and a WASM build.
+---
+
+## Contributing
+
+Contributions are welcome.
+
+1. Fork the repository and create a branch: `git checkout -b feat/my-contract-change`
+2. Follow Rust formatting and add tests for new behaviour.
+3. Keep contract entrypoints, events and backend ABI mappings in sync.
+4. Use clear commit messages and open a pull request describing what changed and why.
+
+Good areas to help include contract tests, authorization audits, property tests, Merkle proofs, arithmetic safety and documentation. Please report security and privacy issues privately to the maintainers.
+
+---
+
+## License
+
+MIT, see [LICENSE](../LICENSE). Datasets published through the platform are licensed under the terms set by each release.
