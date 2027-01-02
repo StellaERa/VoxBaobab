@@ -249,5 +249,13 @@ export async function request<T>(
   if (!text.trim()) {
     return undefined as T;
   }
-  return JSON.parse(text) as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError(
+      response.status,
+      "INVALID_RESPONSE",
+      "The server returned an invalid JSON response",
+    );
+  }
 }
