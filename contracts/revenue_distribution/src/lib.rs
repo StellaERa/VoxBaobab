@@ -86,6 +86,7 @@ pub enum Error {
 #[contract]
 pub struct RevenueDistributionContract;
 
+fn bump_instance_ttl(env: &Env) {
 fn load_admin(env: &Env) -> Result<Address, Error> {
     env.storage()
         .instance()
@@ -112,6 +113,10 @@ fn bump_ttl(env: &Env) {
     env.storage()
         .instance()
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+fn bump_ttl(env: &Env) {
+    bump_instance_ttl(env);
     env.storage()
         .persistent()
         .extend_ttl(&DataKey::Config, TTL_THRESHOLD, TTL_EXTEND_TO);
@@ -175,6 +180,7 @@ impl RevenueDistributionContract {
     /// instance, so no later caller can front-run it.
     pub fn __constructor(env: Env, admin: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
+        bump_instance_ttl(&env);
     }
 
     /// Compatibility no-op for deployment scripts that still call
@@ -196,7 +202,13 @@ impl RevenueDistributionContract {
 
     /// Step one of an admin transfer: nominate `new_admin`.
     pub fn propose_admin(env: Env, new_admin: Address) -> Result<(), Error> {
-        let admin = require_admin(&env)?;
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(Error::NotInitialized)?;
+        admin.require_auth();
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .set(&DataKey::PendingAdmin, &new_admin);
@@ -215,7 +227,12 @@ impl RevenueDistributionContract {
             .get(&DataKey::PendingAdmin)
             .ok_or(Error::NoPendingAdmin)?;
         pending.require_auth();
-        let previous = load_admin(&env)?;
+        bump_instance_ttl(&env);
+        let previous: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(Error::NotInitialized)?;
         env.storage().instance().set(&DataKey::Admin, &pending);
         env.storage().instance().remove(&DataKey::PendingAdmin);
         env.events().publish(
@@ -227,7 +244,13 @@ impl RevenueDistributionContract {
 
     /// Cancel a pending admin transfer. Current admin only.
     pub fn cancel_admin_transfer(env: Env) -> Result<(), Error> {
-        let admin = require_admin(&env)?;
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(Error::NotInitialized)?;
+        admin.require_auth();
+        bump_instance_ttl(&env);
         if !env.storage().instance().has(&DataKey::PendingAdmin) {
             return Err(Error::NoPendingAdmin);
         }
@@ -241,7 +264,13 @@ impl RevenueDistributionContract {
 
     /// Manage the allow-list of tokens accepted by `distribute`.
     pub fn set_payment_token(env: Env, token: Address, allowed: bool) -> Result<(), Error> {
-        let admin = require_admin(&env)?;
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(Error::NotInitialized)?;
+        admin.require_auth();
+        bump_instance_ttl(&env);
         let key = DataKey::PaymentToken(token.clone());
         let was = env.storage().instance().has(&key);
         if allowed && !was {
