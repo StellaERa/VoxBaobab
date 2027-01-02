@@ -282,9 +282,16 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         let admin = load_admin(&env)?;
         admin.require_auth();
+        if is_token_allowed(&env, token.clone()) {
+            return Ok(());
+        }
         env.storage()
             .instance()
-            .set(&DataKey::AllowedToken(token), &true);
+            .set(&DataKey::AllowedToken(token.clone()), &true);
+        env.events().publish(
+            (symbol_short!("token"), symbol_short!("allowed")),
+            (admin, token),
+        );
         Ok(())
     }
 
@@ -293,7 +300,16 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         let admin = load_admin(&env)?;
         admin.require_auth();
-        env.storage().instance().remove(&DataKey::AllowedToken(token));
+        if !is_token_allowed(&env, token.clone()) {
+            return Ok(());
+        }
+        env.storage()
+            .instance()
+            .remove(&DataKey::AllowedToken(token.clone()));
+        env.events().publish(
+            (symbol_short!("token"), symbol_short!("removed")),
+            (admin, token),
+        );
         Ok(())
     }
 
