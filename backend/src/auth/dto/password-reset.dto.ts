@@ -10,6 +10,7 @@ import {
 export class ForgotPasswordDto {
   @ApiProperty()
   @IsEmail()
+  @MaxLength(254)
   email: string;
 }
 
