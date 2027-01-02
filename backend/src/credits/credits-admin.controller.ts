@@ -473,7 +473,6 @@ export class CreditsAdminController {
   @ApiResponse({
     status: 200,
     type: PaymentCreditApplicationResponseDto,
-    nullable: true,
   })
   async getPaymentCreditApplication(
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
