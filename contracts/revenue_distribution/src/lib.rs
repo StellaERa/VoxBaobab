@@ -152,15 +152,14 @@ pub fn allocate(env: &Env, recipients: &Vec<Recipient>, amount: i128) -> Result<
         let mut best: u32 = 0;
         let mut best_rem: i128 = -1;
         for i in 0..remainders.len() {
-            let rem = remainders.get(i).unwrap();
+            let rem = remainders.get(i).ok_or(Error::ArithmeticOverflow)?;
             if rem > best_rem {
                 best_rem = rem;
                 best = i;
             }
         }
-        let bumped = shares
-            .get(best)
-            .unwrap()
+        let current = shares.get(best).ok_or(Error::ArithmeticOverflow)?;
+        let bumped = current
             .checked_add(1)
             .ok_or(Error::ArithmeticOverflow)?;
         shares.set(best, bumped);
@@ -356,9 +355,12 @@ impl RevenueDistributionContract {
         let shares = allocate(&env, &config.recipients, amount)?;
         let client = token::Client::new(&env, &token);
         for i in 0..shares.len() {
-            let share = shares.get(i).unwrap();
+            let share = shares.get(i).ok_or(Error::ArithmeticOverflow)?;
             if share > 0 {
-                let recipient = config.recipients.get(i).unwrap();
+                let recipient = config
+                    .recipients
+                    .get(i)
+                    .ok_or(Error::ArithmeticOverflow)?;
                 client.transfer(&from, &recipient.address, &share);
             }
         }
