@@ -14,14 +14,16 @@
  * needed.
  */
 
+import { DEV_API_BASE_URL } from "./env";
+
 interface CspEnv {
   NODE_ENV?: string;
   NEXT_PUBLIC_API_URL?: string;
   NEXT_PUBLIC_SENTRY_DSN?: string;
 }
 
-// Keep in sync with DEV_API_BASE_URL in lib/env.ts (backend default: 6100).
-const DEV_API_ORIGIN = "http://localhost:6100";
+// Shares the development default from lib/env.ts (backend default: 6100).
+const DEV_API_ORIGIN = DEV_API_BASE_URL;
 
 /** Origin (scheme://host[:port]) of an http(s) URL, or null when invalid. */
 export function toOrigin(value: string | undefined): string | null {
