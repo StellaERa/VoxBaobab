@@ -253,7 +253,9 @@ function PaymentReturnContent() {
             </p>
             <Button asChild>
               <Link
-                href={`/login?next=/payments/return?paymentId=${paymentId}`}
+                href={`/login?returnTo=${encodeURIComponent(
+                  `/payments/return?paymentId=${encodeURIComponent(paymentId)}`,
+                )}`}
               >
                 Sign in
               </Link>
