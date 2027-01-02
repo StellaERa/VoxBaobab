@@ -171,6 +171,7 @@ impl PaymentEscrowContract {
             return Err(Error::Unauthorized);
         }
         stored.require_auth();
+        bump_instance_ttl(&env);
         Ok(())
     }
 
