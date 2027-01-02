@@ -129,7 +129,10 @@ export function WalletStatusCard() {
   const pending =
     provision.isPending || challenge.isPending || verify.isPending;
   const errorMessage =
-    error?.message ?? provision.error?.message ?? verify.error?.message;
+    error?.message ??
+    provision.error?.message ??
+    challenge.error?.message ??
+    verify.error?.message;
 
   const statusMessage = loading
     ? "Loading your wallet…"
