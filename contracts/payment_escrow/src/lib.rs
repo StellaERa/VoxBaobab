@@ -324,7 +324,7 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         payer.require_auth();
 
-        if Self::is_paused(&env) {
+        if Self::is_paused(env.clone()) {
             return Err(Error::Paused);
         }
 
@@ -332,7 +332,7 @@ impl PaymentEscrowContract {
             return Err(Error::InvalidAmount);
         }
 
-        if !Self::is_token_allowed(&env, token.clone()) {
+        if !Self::is_token_allowed(env.clone(), token.clone()) {
             return Err(Error::TokenNotAllowed);
         }
 
