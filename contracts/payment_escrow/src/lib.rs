@@ -282,7 +282,7 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         let admin = load_admin(&env)?;
         admin.require_auth();
-        if Self::is_token_allowed(&env, token.clone()) {
+        if Self::is_token_allowed(env.clone(), token.clone()) {
             return Ok(());
         }
         env.storage()
@@ -300,7 +300,7 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         let admin = load_admin(&env)?;
         admin.require_auth();
-        if !Self::is_token_allowed(&env, token.clone()) {
+        if !Self::is_token_allowed(env.clone(), token.clone()) {
             return Ok(());
         }
         env.storage()
