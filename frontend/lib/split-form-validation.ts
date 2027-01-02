@@ -26,14 +26,16 @@ export function validateSplit(rows: SplitRow[]): SplitErrors {
   rows.forEach((row, i) => {
     const raw = String(row.basisPoints).trim();
     const bp = Number(raw);
-    if (!/^\d+$/.test(raw) || bp < 1 || bp > TOTAL_BASIS_POINTS) {
-      errors.rows[i] = 'Share must be a whole number from 1 to 10000';
-    }
+    const validShare =
+      /^\d+$/.test(raw) && bp >= 1 && bp <= TOTAL_BASIS_POINTS;
     const key = (row.accountId || row.address || '').trim().toLowerCase();
-    if (!key) errors.rows[i] = 'Recipient is required';
-    else if (seen.has(key)) errors.rows[i] = 'Duplicate recipient';
-    seen.add(key);
-    if (Number.isFinite(bp)) total += bp;
+    let error: string | undefined;
+    if (!key) error = 'Recipient is required';
+    else if (seen.has(key)) error = 'Duplicate recipient';
+    else if (!validShare) error = 'Share must be a whole number from 1 to 10000';
+    if (key) seen.add(key);
+    if (validShare) total += bp;
+    if (error) errors.rows[i] = error;
   });
 
   if (!errors.form && total !== TOTAL_BASIS_POINTS) {
