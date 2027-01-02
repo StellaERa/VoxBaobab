@@ -255,6 +255,9 @@ impl PaymentEscrowContract {
     pub fn pause(env: Env) -> Result<(), Error> {
         let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
+        if Self::is_paused(env.clone()) {
+            return Ok(());
+        }
         env.storage().instance().set(&DataKey::Paused, &true);
         env.events()
             .publish((symbol_short!("escrow"), symbol_short!("paused")), admin);
@@ -265,6 +268,9 @@ impl PaymentEscrowContract {
     pub fn unpause(env: Env) -> Result<(), Error> {
         let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
+        if !Self::is_paused(env.clone()) {
+            return Ok(());
+        }
         env.storage().instance().set(&DataKey::Paused, &false);
         env.events()
             .publish((symbol_short!("escrow"), symbol_short!("unpaused")), admin);
