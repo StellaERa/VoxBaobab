@@ -6,6 +6,7 @@ import { IsNull, MoreThan, Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { createPasswordResetToken } from './login-lockout.util';
+import { passwordPolicyError } from './dto/password-policy.util';
 
 const TOKEN_TTL_MS = 30 * 60_000;
 
@@ -41,6 +42,8 @@ export class PasswordResetService {
   }
 
   async reset(token: string, newPassword: string): Promise<void> {
+    const policyError = passwordPolicyError(newPassword);
+    if (policyError) throw new BadRequestException(policyError);
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const row = await this.tokens.findOne({
       where: { tokenHash, usedAt: IsNull(), expiresAt: MoreThan(new Date()) },
