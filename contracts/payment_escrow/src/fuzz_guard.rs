@@ -7,13 +7,3 @@
 pub fn is_valid_amount(amount: i128) -> bool {
     amount > 0
 }
-
-/// Clamp/validate a fuzzed amount, returning `None` for inputs the contract
-/// should reject (zero or negative).
-pub fn checked_amount(amount: i128) -> Option<i128> {
-    if is_valid_amount(amount) {
-        Some(amount)
-    } else {
-        None
-    }
-}

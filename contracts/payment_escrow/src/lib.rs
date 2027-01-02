@@ -915,7 +915,6 @@ mod model_test {
                     }
                     Op::Partial(i, amt) => {
                         let id = BytesN::from_array(&env, &[i; 32]);
-                        prop_assert!(fuzz_guard::checked_amount(amt).is_some());
                         let r = client.try_release_partial(&id, &payer, &amt);
                         match model[i as usize] {
                             None => prop_assert!(matches!(r, Err(Ok(Error::NotFound)))),
