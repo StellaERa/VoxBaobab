@@ -352,6 +352,11 @@ impl PaymentEscrowContract {
             .checked_sub(balance_before)
             .ok_or(Error::ArithmeticOverflow)?;
         if delta != amount {
+            // Return what actually arrived so a shortfall does not leave the
+            // payer's tokens stranded in the contract.
+            if delta > 0 {
+                token_client.transfer(&contract_address, &payer, &delta);
+            }
             return Err(Error::TransferShortfall);
         }
 
