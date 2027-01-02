@@ -8,11 +8,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   NotEquals,
 } from 'class-validator';
 import { IsCurrencyCode } from '../../common/currency-code.decorator';
+import { MAX_MINOR_UNITS } from '../../payments/utils/minor-units';
 import { transformCurrencyCode } from '../../common/currency-code';
 import { IsStellarPublicKey } from './stellar-public-key.validator';
 import { LedgerAccountKind } from '../enums/ledger-account-kind.enum';
@@ -46,6 +48,7 @@ export class CreateLedgerAccountDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(MAX_MINOR_UNITS)
   overdraftLimit?: number;
 
   @ApiPropertyOptional({
@@ -71,6 +74,7 @@ export class UpdateLedgerAccountDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(MAX_MINOR_UNITS)
   overdraftLimit?: number;
 
   @ApiPropertyOptional({
@@ -110,6 +114,8 @@ export class AdjustCreditsDto {
   })
   @IsInt()
   @NotEquals(0)
+  @Min(-MAX_MINOR_UNITS)
+  @Max(MAX_MINOR_UNITS)
   delta: number;
 
   @ApiPropertyOptional({ example: 'USD' })
