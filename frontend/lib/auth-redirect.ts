@@ -37,11 +37,12 @@ export function getSafeReturnTo(
 
   try {
     const parsed = new URL(value, REDIRECT_BASE);
+    const normalizedPath = parsed.pathname.replace(/\/+$/, "") || "/";
     if (
       parsed.origin !== REDIRECT_BASE ||
       !parsed.pathname.startsWith("/") ||
-      parsed.pathname === "/login" ||
-      parsed.pathname === "/register"
+      normalizedPath === "/login" ||
+      normalizedPath === "/register"
     ) {
       return effectiveFallback;
     }

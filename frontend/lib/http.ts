@@ -71,7 +71,8 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 500, 502, 503, 504]);
 
 function isRetryableMethod(init: RequestInit): boolean {
-  return (init.method ?? "GET").toUpperCase() === "GET";
+  const method = (init.method ?? "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
 }
 
 function isAbortError(error: unknown): boolean {
@@ -249,5 +250,13 @@ export async function request<T>(
   if (!text.trim()) {
     return undefined as T;
   }
-  return JSON.parse(text) as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError(
+      response.status,
+      "INVALID_RESPONSE",
+      "The server returned an invalid JSON response",
+    );
+  }
 }
