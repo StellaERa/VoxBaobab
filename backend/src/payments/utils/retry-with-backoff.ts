@@ -34,8 +34,17 @@ export async function retryWithBackoff<T>(
     sleep = defaultSleep,
   } = options;
 
-  if (maxAttempts < 1) {
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
     throw new Error('retryWithBackoff: maxAttempts must be >= 1');
+  }
+  if (!Number.isFinite(baseDelayMs) || baseDelayMs < 0) {
+    throw new Error('retryWithBackoff: baseDelayMs must be a non-negative finite number');
+  }
+  if (
+    maxDelayMs !== Number.POSITIVE_INFINITY &&
+    (!Number.isFinite(maxDelayMs) || maxDelayMs < 0)
+  ) {
+    throw new Error('retryWithBackoff: maxDelayMs must be a non-negative finite number');
   }
 
   let lastError: unknown;
