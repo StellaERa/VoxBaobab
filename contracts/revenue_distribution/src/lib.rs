@@ -86,10 +86,14 @@ pub enum Error {
 #[contract]
 pub struct RevenueDistributionContract;
 
-fn bump_ttl(env: &Env) {
+fn bump_instance_ttl(env: &Env) {
     env.storage()
         .instance()
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+fn bump_ttl(env: &Env) {
+    bump_instance_ttl(env);
     env.storage()
         .persistent()
         .extend_ttl(&DataKey::Config, TTL_THRESHOLD, TTL_EXTEND_TO);
@@ -154,6 +158,7 @@ impl RevenueDistributionContract {
     /// instance, so no later caller can front-run it.
     pub fn __constructor(env: Env, admin: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
+        bump_instance_ttl(&env);
     }
 
     /// Compatibility no-op for deployment scripts that still call
@@ -193,6 +198,7 @@ impl RevenueDistributionContract {
             .get(&DataKey::Admin)
             .ok_or(Error::NotInitialized)?;
         admin.require_auth();
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .set(&DataKey::PendingAdmin, &new_admin);
@@ -211,6 +217,7 @@ impl RevenueDistributionContract {
             .get(&DataKey::PendingAdmin)
             .ok_or(Error::NoPendingAdmin)?;
         pending.require_auth();
+        bump_instance_ttl(&env);
         let previous: Address = env
             .storage()
             .instance()
@@ -233,6 +240,7 @@ impl RevenueDistributionContract {
             .get(&DataKey::Admin)
             .ok_or(Error::NotInitialized)?;
         admin.require_auth();
+        bump_instance_ttl(&env);
         if !env.storage().instance().has(&DataKey::PendingAdmin) {
             return Err(Error::NoPendingAdmin);
         }
@@ -252,6 +260,7 @@ impl RevenueDistributionContract {
             .get(&DataKey::Admin)
             .ok_or(Error::NotInitialized)?;
         admin.require_auth();
+        bump_instance_ttl(&env);
         let key = DataKey::PaymentToken(token.clone());
         let was = env.storage().instance().has(&key);
         if allowed && !was {
