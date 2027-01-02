@@ -281,18 +281,37 @@ impl PaymentEscrowContract {
     /// Admin-only: allow `token` to be escrowed (#2163).
     pub fn add_allowed_token(env: Env, token: Address) -> Result<(), Error> {
         bump_instance_ttl(&env);
+        let admin = load_admin(&env)?;
+        admin.require_auth();
+        if Self::is_token_allowed(env.clone(), token.clone()) {
+            return Ok(());
+        }
         let admin = require_admin(&env)?;
         env.storage()
             .instance()
-            .set(&DataKey::AllowedToken(token), &true);
+            .set(&DataKey::AllowedToken(token.clone()), &true);
+        env.events().publish(
+            (symbol_short!("token"), symbol_short!("allowed")),
+            (admin, token),
+        );
         Ok(())
     }
 
     /// Admin-only: remove `token` from the allow-list (#2163).
     pub fn remove_allowed_token(env: Env, token: Address) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = require_admin(&env)?;
-        env.storage().instance().remove(&DataKey::AllowedToken(token));
+        let admin = load_admin(&env)?;
+        admin.require_auth();
+        if !Self::is_token_allowed(env.clone(), token.clone()) {
+            return Ok(());
+        }
+        env.storage()
+            .instance()
+            .remove(&DataKey::AllowedToken(token.clone()));
+        env.events().publish(
+            (symbol_short!("token"), symbol_short!("removed")),
+            (admin, token),
+        );
         Ok(())
     }
 
