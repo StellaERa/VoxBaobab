@@ -17,7 +17,10 @@ import {
   RetentionFailureAlert,
   runRetentionWithAlerting,
 } from './retention-alerting.util';
-import { pruneExtraRetentionTables } from './retention-extra-prune.helper';
+import {
+  pruneExtraRetentionTables,
+  type ExtraRetentionCounts,
+} from './retention-extra-prune.helper';
 import {
   buildRetentionDryRunResult,
   DryRunResult,
@@ -31,7 +34,7 @@ export interface RetentionSummary {
   walletKeyAccessLogSampleIds: string[];
   meteredUsageEventsSampleIds: string[];
   /** #2238: rows pruned (or that would be, in dry-run) from the extra tables. */
-  extraTables?: Record<string, number>;
+  extraTables?: ExtraRetentionCounts;
 }
 
 export interface RetentionRunOptions {

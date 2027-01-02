@@ -153,6 +153,12 @@ fn load_admin(env: &Env) -> Result<Address, Error> {
         .ok_or(Error::NotInitialized)
 }
 
+fn require_admin(env: &Env) -> Result<Address, Error> {
+    let admin = load_admin(env)?;
+    admin.require_auth();
+    Ok(admin)
+}
+
 #[contractimpl]
 impl PaymentEscrowContract {
     /// Deploy-time setup: the admin is stored atomically with the contract
@@ -171,6 +177,7 @@ impl PaymentEscrowContract {
             return Err(Error::Unauthorized);
         }
         stored.require_auth();
+        bump_instance_ttl(&env);
         Ok(())
     }
 
@@ -186,8 +193,7 @@ impl PaymentEscrowContract {
 
     /// Replace the contract code. Admin only; stored escrows are preserved.
     pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
         env.deployer()
             .update_current_contract_wasm(new_wasm_hash.clone());
@@ -201,8 +207,7 @@ impl PaymentEscrowContract {
     /// Step one of an admin transfer: nominate `new_admin`.
     pub fn propose_admin(env: Env, new_admin: Address) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         env.storage()
             .instance()
             .set(&DataKey::PendingAdmin, &new_admin);
@@ -235,8 +240,7 @@ impl PaymentEscrowContract {
     /// Cancel a pending admin transfer. Current admin only.
     pub fn cancel_admin_transfer(env: Env) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         if !env.storage().instance().has(&DataKey::PendingAdmin) {
             return Err(Error::NoPendingAdmin);
         }
@@ -250,9 +254,11 @@ impl PaymentEscrowContract {
 
     /// Emergency stop for `create`. Existing escrows can still be released or refunded.
     pub fn pause(env: Env) -> Result<(), Error> {
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
+        if Self::is_paused(env.clone()) {
+            return Ok(());
+        }
         env.storage().instance().set(&DataKey::Paused, &true);
         env.events()
             .publish((symbol_short!("escrow"), symbol_short!("paused")), admin);
@@ -261,9 +267,11 @@ impl PaymentEscrowContract {
 
     /// Lift the pause.
     pub fn unpause(env: Env) -> Result<(), Error> {
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
+        if !Self::is_paused(env.clone()) {
+            return Ok(());
+        }
         env.storage().instance().set(&DataKey::Paused, &false);
         env.events()
             .publish((symbol_short!("escrow"), symbol_short!("unpaused")), admin);
@@ -282,9 +290,17 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         let admin = load_admin(&env)?;
         admin.require_auth();
+        if Self::is_token_allowed(env.clone(), token.clone()) {
+            return Ok(());
+        }
+        let admin = require_admin(&env)?;
         env.storage()
             .instance()
-            .set(&DataKey::AllowedToken(token), &true);
+            .set(&DataKey::AllowedToken(token.clone()), &true);
+        env.events().publish(
+            (symbol_short!("token"), symbol_short!("allowed")),
+            (admin, token),
+        );
         Ok(())
     }
 
@@ -293,7 +309,16 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         let admin = load_admin(&env)?;
         admin.require_auth();
-        env.storage().instance().remove(&DataKey::AllowedToken(token));
+        if !Self::is_token_allowed(env.clone(), token.clone()) {
+            return Ok(());
+        }
+        env.storage()
+            .instance()
+            .remove(&DataKey::AllowedToken(token.clone()));
+        env.events().publish(
+            (symbol_short!("token"), symbol_short!("removed")),
+            (admin, token),
+        );
         Ok(())
     }
 
@@ -324,12 +349,7 @@ impl PaymentEscrowContract {
         bump_instance_ttl(&env);
         payer.require_auth();
 
-        if env
-            .storage()
-            .instance()
-            .get::<_, bool>(&DataKey::Paused)
-            .unwrap_or(false)
-        {
+        if Self::is_paused(env.clone()) {
             return Err(Error::Paused);
         }
 
@@ -337,12 +357,7 @@ impl PaymentEscrowContract {
             return Err(Error::InvalidAmount);
         }
 
-        if !env
-            .storage()
-            .instance()
-            .get::<_, bool>(&DataKey::AllowedToken(token.clone()))
-            .unwrap_or(false)
-        {
+        if !Self::is_token_allowed(env.clone(), token.clone()) {
             return Err(Error::TokenNotAllowed);
         }
 
@@ -363,6 +378,11 @@ impl PaymentEscrowContract {
             .checked_sub(balance_before)
             .ok_or(Error::ArithmeticOverflow)?;
         if delta != amount {
+            // Return what actually arrived so a shortfall does not leave the
+            // payer's tokens stranded in the contract.
+            if delta > 0 {
+                token_client.transfer(&contract_address, &payer, &delta);
+            }
             return Err(Error::TransferShortfall);
         }
 
@@ -729,7 +749,6 @@ mod partial_release_test {
             PaymentEscrowContractArgs::__constructor(&admin,),
         );
         let client = PaymentEscrowContractClient::new(&env, &id);
-        let admin = Address::generate(&env);
         client.initialize(&admin);
         let payer = Address::generate(&env);
         let token = env
@@ -860,7 +879,6 @@ mod model_test {
                 PaymentEscrowContractArgs::__constructor(&admin,),
             );
             let client = PaymentEscrowContractClient::new(&env, &cid);
-            let admin = Address::generate(&env);
             client.initialize(&admin);
             let payer = Address::generate(&env);
             let ben = Address::generate(&env);

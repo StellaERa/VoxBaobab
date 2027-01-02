@@ -49,6 +49,7 @@ describe('WalletsController', () => {
     controller = new WalletsController(
       walletsService as any,
       idempotency as unknown as WalletLinkIdempotencyService,
+      { record: jest.fn().mockResolvedValue(undefined) } as any,
     );
   });
 

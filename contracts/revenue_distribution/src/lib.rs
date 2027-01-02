@@ -87,6 +87,29 @@ pub enum Error {
 pub struct RevenueDistributionContract;
 
 fn bump_instance_ttl(env: &Env) {
+fn load_admin(env: &Env) -> Result<Address, Error> {
+    env.storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .ok_or(Error::NotInitialized)
+}
+
+fn require_admin(env: &Env) -> Result<Address, Error> {
+    let admin = load_admin(env)?;
+    admin.require_auth();
+    Ok(admin)
+}
+
+fn require_stored_admin(env: &Env, admin: &Address) -> Result<(), Error> {
+    let stored = load_admin(env)?;
+    if stored != *admin {
+        return Err(Error::Unauthorized);
+    }
+    stored.require_auth();
+    Ok(())
+}
+
+fn bump_ttl(env: &Env) {
     env.storage()
         .instance()
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
@@ -134,15 +157,14 @@ pub fn allocate(env: &Env, recipients: &Vec<Recipient>, amount: i128) -> Result<
         let mut best: u32 = 0;
         let mut best_rem: i128 = -1;
         for i in 0..remainders.len() {
-            let rem = remainders.get(i).unwrap();
+            let rem = remainders.get(i).ok_or(Error::ArithmeticOverflow)?;
             if rem > best_rem {
                 best_rem = rem;
                 best = i;
             }
         }
-        let bumped = shares
-            .get(best)
-            .unwrap()
+        let current = shares.get(best).ok_or(Error::ArithmeticOverflow)?;
+        let bumped = current
             .checked_add(1)
             .ok_or(Error::ArithmeticOverflow)?;
         shares.set(best, bumped);
@@ -165,24 +187,12 @@ impl RevenueDistributionContract {
     /// `initialize`. The admin is fixed by the constructor; only that stored
     /// address may call this entrypoint.
     pub fn initialize(env: Env, admin: Address) -> Result<(), Error> {
-        let stored: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        if stored != admin {
-            return Err(Error::Unauthorized);
-        }
-        stored.require_auth();
-        Ok(())
+        require_stored_admin(&env, &admin)
     }
 
     /// The admin recorded at deploy time.
     pub fn get_admin(env: Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
+        load_admin(&env)
     }
 
     /// Interface version of this contract; the backend checks it at startup.
@@ -289,15 +299,7 @@ impl RevenueDistributionContract {
     /// CT-57: configure entrypoint with basis-point sum validation.
     pub fn configure(env: Env, admin: Address, recipients: Vec<Recipient>) -> Result<(), Error> {
         // Authenticate the *stored* admin, never just the caller-supplied address.
-        let stored: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        if stored != admin {
-            return Err(Error::Unauthorized);
-        }
-        stored.require_auth();
+        require_stored_admin(&env, &admin)?;
 
         if recipients.is_empty() {
             return Err(Error::EmptyRecipients);
@@ -310,18 +312,7 @@ impl RevenueDistributionContract {
         }
 
         // Validate that basis points sum to exactly TOTAL_BASIS_POINTS.
-        let mut total: u32 = 0;
-        for r in recipients.iter() {
-            if r.basis_points == 0 {
-                return Err(Error::InvalidShare);
-            }
-            total = total
-                .checked_add(r.basis_points)
-                .ok_or(Error::ArithmeticOverflow)?;
-        }
-        if total != TOTAL_BASIS_POINTS {
-            return Err(Error::InvalidBasisPoints);
-        }
+        beneficiary_validation::validate_basis_points(&recipients)?;
 
         let previous: u32 = env
             .storage()
@@ -393,9 +384,12 @@ impl RevenueDistributionContract {
         let shares = allocate(&env, &config.recipients, amount)?;
         let client = token::Client::new(&env, &token);
         for i in 0..shares.len() {
-            let share = shares.get(i).unwrap();
+            let share = shares.get(i).ok_or(Error::ArithmeticOverflow)?;
             if share > 0 {
-                let recipient = config.recipients.get(i).unwrap();
+                let recipient = config
+                    .recipients
+                    .get(i)
+                    .ok_or(Error::ArithmeticOverflow)?;
                 client.transfer(&from, &recipient.address, &share);
             }
         }

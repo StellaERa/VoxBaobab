@@ -249,7 +249,9 @@ export function updateAccount(
   id: string,
   input: UpdateLedgerAccountInput,
 ): Promise<LedgerAccount> {
-  return adminFetch<LedgerAccount>(`/credits/admin/accounts/${id}`, {
+  return adminFetch<LedgerAccount>(
+    `/credits/admin/accounts/${encodeURIComponent(id)}`,
+    {
     method: "PATCH",
     body: JSON.stringify(input),
   });
@@ -290,7 +292,7 @@ export function setSplitActive(
   active: boolean,
 ): Promise<RevenueSplitConfig> {
   return adminFetch<RevenueSplitConfig>(
-    `/credits/admin/splits/${id}/active`,
+    `/credits/admin/splits/${encodeURIComponent(id)}/active`,
     { method: "POST", body: JSON.stringify({ active }) },
   );
 }
@@ -300,7 +302,7 @@ export function replaceSplitRecipients(
   recipients: SplitRecipientInput[],
 ): Promise<RevenueSplitConfig> {
   return adminFetch<RevenueSplitConfig>(
-    `/credits/admin/splits/${id}/recipients`,
+    `/credits/admin/splits/${encodeURIComponent(id)}/recipients`,
     { method: "PUT", body: JSON.stringify({ recipients }) },
   );
 }
@@ -336,7 +338,7 @@ export function getBatchBreakdown(
   id: string,
 ): Promise<SettlementBatchBreakdown> {
   return adminFetch<SettlementBatchBreakdown>(
-    `/credits/admin/settlement/batches/${id}`,
+    `/credits/admin/settlement/batches/${encodeURIComponent(id)}`,
   );
 }
 
@@ -344,7 +346,7 @@ export function executeBatch(
   id: string,
 ): Promise<SettlementBatch> {
   return adminFetch<SettlementBatch>(
-    `/credits/admin/settlement/batches/${id}/execute`,
+    `/credits/admin/settlement/batches/${encodeURIComponent(id)}/execute`,
     { method: "POST" },
   );
 }
@@ -353,7 +355,7 @@ export function retryBatch(
   id: string,
 ): Promise<SettlementBatch> {
   return adminFetch<SettlementBatch>(
-    `/credits/admin/settlement/batches/${id}/retry`,
+    `/credits/admin/settlement/batches/${encodeURIComponent(id)}/retry`,
     { method: "POST" },
   );
 }
@@ -363,7 +365,7 @@ export function abandonBatch(
   reason: string,
 ): Promise<SettlementBatch> {
   return adminFetch<SettlementBatch>(
-    `/credits/admin/settlement/batches/${id}/abandon`,
+    `/credits/admin/settlement/batches/${encodeURIComponent(id)}/abandon`,
     { method: "POST", body: JSON.stringify({ reason }) },
   );
 }
@@ -372,7 +374,7 @@ export function getPaymentCreditApplication(
   paymentId: string,
 ): Promise<PaymentCreditApplication | null> {
   return adminFetch<PaymentCreditApplication | null>(
-    `/credits/admin/payments/${paymentId}/credit-application`,
+    `/credits/admin/payments/${encodeURIComponent(paymentId)}/credit-application`,
   );
 }
 
@@ -381,7 +383,7 @@ export function attachSplitConfig(
   splitConfigId: string,
 ): Promise<PaymentCreditApplication> {
   return adminFetch<PaymentCreditApplication>(
-    `/credits/admin/payments/${paymentId}/split-config`,
+    `/credits/admin/payments/${encodeURIComponent(paymentId)}/split-config`,
     { method: "POST", body: JSON.stringify({ splitConfigId }) },
   );
 }

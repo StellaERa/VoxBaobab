@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsString } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { PaymentStatus } from '../enums/payment-status.enum';
 
 export class ResolvePaymentManuallyDto {
@@ -10,5 +10,6 @@ export class ResolvePaymentManuallyDto {
   @ApiProperty({ description: 'Required — audited alongside the resolution' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
   reason: string;
 }
