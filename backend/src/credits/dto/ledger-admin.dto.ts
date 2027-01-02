@@ -122,11 +122,13 @@ export class AdjustCreditsDto {
   @ApiProperty({ description: 'Natural key making this adjustment idempotent' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   reference: string;
 
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
   reason: string;
 }
 
@@ -144,6 +146,7 @@ export class AbandonSettlementBatchDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
   reason: string;
 }
 
@@ -164,5 +167,6 @@ export class CreateSettlementBatchDto {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   splitConfigName?: string;
 }

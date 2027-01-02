@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 import { IsCurrencyCode } from '../../common/currency-code.decorator';
 import { transformCurrencyCode } from '../../common/currency-code';
@@ -43,6 +44,7 @@ export class ChargeCreditsDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   reference: string;
 
   @ApiProperty({
@@ -50,6 +52,7 @@ export class ChargeCreditsDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
   reason: string;
 
   @ApiPropertyOptional({ type: 'object' })
