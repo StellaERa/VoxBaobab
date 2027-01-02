@@ -86,6 +86,28 @@ pub enum Error {
 #[contract]
 pub struct RevenueDistributionContract;
 
+fn load_admin(env: &Env) -> Result<Address, Error> {
+    env.storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .ok_or(Error::NotInitialized)
+}
+
+fn require_admin(env: &Env) -> Result<Address, Error> {
+    let admin = load_admin(env)?;
+    admin.require_auth();
+    Ok(admin)
+}
+
+fn require_stored_admin(env: &Env, admin: &Address) -> Result<(), Error> {
+    let stored = load_admin(env)?;
+    if stored != *admin {
+        return Err(Error::Unauthorized);
+    }
+    stored.require_auth();
+    Ok(())
+}
+
 fn bump_ttl(env: &Env) {
     env.storage()
         .instance()
@@ -160,24 +182,12 @@ impl RevenueDistributionContract {
     /// `initialize`. The admin is fixed by the constructor; only that stored
     /// address may call this entrypoint.
     pub fn initialize(env: Env, admin: Address) -> Result<(), Error> {
-        let stored: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        if stored != admin {
-            return Err(Error::Unauthorized);
-        }
-        stored.require_auth();
-        Ok(())
+        require_stored_admin(&env, &admin)
     }
 
     /// The admin recorded at deploy time.
     pub fn get_admin(env: Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
+        load_admin(&env)
     }
 
     /// Interface version of this contract; the backend checks it at startup.
@@ -187,12 +197,7 @@ impl RevenueDistributionContract {
 
     /// Step one of an admin transfer: nominate `new_admin`.
     pub fn propose_admin(env: Env, new_admin: Address) -> Result<(), Error> {
-        let admin: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         env.storage()
             .instance()
             .set(&DataKey::PendingAdmin, &new_admin);
@@ -211,11 +216,7 @@ impl RevenueDistributionContract {
             .get(&DataKey::PendingAdmin)
             .ok_or(Error::NoPendingAdmin)?;
         pending.require_auth();
-        let previous: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
+        let previous = load_admin(&env)?;
         env.storage().instance().set(&DataKey::Admin, &pending);
         env.storage().instance().remove(&DataKey::PendingAdmin);
         env.events().publish(
@@ -227,12 +228,7 @@ impl RevenueDistributionContract {
 
     /// Cancel a pending admin transfer. Current admin only.
     pub fn cancel_admin_transfer(env: Env) -> Result<(), Error> {
-        let admin: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         if !env.storage().instance().has(&DataKey::PendingAdmin) {
             return Err(Error::NoPendingAdmin);
         }
@@ -246,12 +242,7 @@ impl RevenueDistributionContract {
 
     /// Manage the allow-list of tokens accepted by `distribute`.
     pub fn set_payment_token(env: Env, token: Address, allowed: bool) -> Result<(), Error> {
-        let admin: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         let key = DataKey::PaymentToken(token.clone());
         let was = env.storage().instance().has(&key);
         if allowed && !was {
@@ -280,15 +271,7 @@ impl RevenueDistributionContract {
     /// CT-57: configure entrypoint with basis-point sum validation.
     pub fn configure(env: Env, admin: Address, recipients: Vec<Recipient>) -> Result<(), Error> {
         // Authenticate the *stored* admin, never just the caller-supplied address.
-        let stored: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)?;
-        if stored != admin {
-            return Err(Error::Unauthorized);
-        }
-        stored.require_auth();
+        require_stored_admin(&env, &admin)?;
 
         if recipients.is_empty() {
             return Err(Error::EmptyRecipients);
