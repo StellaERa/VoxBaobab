@@ -153,6 +153,12 @@ fn load_admin(env: &Env) -> Result<Address, Error> {
         .ok_or(Error::NotInitialized)
 }
 
+fn require_admin(env: &Env) -> Result<Address, Error> {
+    let admin = load_admin(env)?;
+    admin.require_auth();
+    Ok(admin)
+}
+
 #[contractimpl]
 impl PaymentEscrowContract {
     /// Deploy-time setup: the admin is stored atomically with the contract
@@ -186,8 +192,7 @@ impl PaymentEscrowContract {
 
     /// Replace the contract code. Admin only; stored escrows are preserved.
     pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
         env.deployer()
             .update_current_contract_wasm(new_wasm_hash.clone());
@@ -201,8 +206,7 @@ impl PaymentEscrowContract {
     /// Step one of an admin transfer: nominate `new_admin`.
     pub fn propose_admin(env: Env, new_admin: Address) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         env.storage()
             .instance()
             .set(&DataKey::PendingAdmin, &new_admin);
@@ -235,8 +239,7 @@ impl PaymentEscrowContract {
     /// Cancel a pending admin transfer. Current admin only.
     pub fn cancel_admin_transfer(env: Env) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         if !env.storage().instance().has(&DataKey::PendingAdmin) {
             return Err(Error::NoPendingAdmin);
         }
@@ -250,8 +253,7 @@ impl PaymentEscrowContract {
 
     /// Emergency stop for `create`. Existing escrows can still be released or refunded.
     pub fn pause(env: Env) -> Result<(), Error> {
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
         env.storage().instance().set(&DataKey::Paused, &true);
         env.events()
@@ -261,8 +263,7 @@ impl PaymentEscrowContract {
 
     /// Lift the pause.
     pub fn unpause(env: Env) -> Result<(), Error> {
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         bump_instance_ttl(&env);
         env.storage().instance().set(&DataKey::Paused, &false);
         env.events()
@@ -280,8 +281,7 @@ impl PaymentEscrowContract {
     /// Admin-only: allow `token` to be escrowed (#2163).
     pub fn add_allowed_token(env: Env, token: Address) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         env.storage()
             .instance()
             .set(&DataKey::AllowedToken(token), &true);
@@ -291,8 +291,7 @@ impl PaymentEscrowContract {
     /// Admin-only: remove `token` from the allow-list (#2163).
     pub fn remove_allowed_token(env: Env, token: Address) -> Result<(), Error> {
         bump_instance_ttl(&env);
-        let admin = load_admin(&env)?;
-        admin.require_auth();
+        let admin = require_admin(&env)?;
         env.storage().instance().remove(&DataKey::AllowedToken(token));
         Ok(())
     }
