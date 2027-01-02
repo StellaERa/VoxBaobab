@@ -32,6 +32,16 @@ export function decodePaymentCursor(cursor: string): {
   createdAt: string;
   id: string;
 } {
+  // Buffer.from(base64url) silently ignores many invalid characters, so
+  // validate the alphabet and length before decoding.
+  if (
+    typeof cursor !== 'string' ||
+    cursor.length === 0 ||
+    cursor.length > 512 ||
+    !/^[A-Za-z0-9_-]+$/.test(cursor)
+  ) {
+    throw new BadRequestException('cursor is not a valid pagination cursor');
+  }
   const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
   const separator = decoded.lastIndexOf('|');
   const rawCreatedAt = separator === -1 ? '' : decoded.slice(0, separator);

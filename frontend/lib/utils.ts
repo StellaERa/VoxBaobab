@@ -80,9 +80,15 @@ export function formatCurrency(
       maximumFractionDigits: decimals,
     }).format(amount);
   } catch {
-    return `${new Intl.NumberFormat(locale, {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }).format(amount)} ${currency}`;
+    const formatNumber = (loc: string | undefined) =>
+      new Intl.NumberFormat(loc, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      }).format(amount);
+    try {
+      return `${formatNumber(locale)} ${currency}`;
+    } catch {
+      return `${formatNumber("en")} ${currency}`;
+    }
   }
 }

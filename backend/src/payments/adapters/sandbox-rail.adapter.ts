@@ -69,7 +69,12 @@ export class SandboxRailAdapter implements PaymentRailAdapter {
   }
 
   parseWebhookPayload(rawBody: Buffer): WebhookPayload {
-    const parsed: unknown = JSON.parse(rawBody.toString('utf8'));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawBody.toString('utf8'));
+    } catch {
+      throw new Error('Malformed sandbox webhook payload');
+    }
     if (
       typeof parsed !== 'object' ||
       parsed === null ||

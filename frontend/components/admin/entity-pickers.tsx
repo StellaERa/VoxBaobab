@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AdminUser, LedgerAccount } from "@/lib/admin-api";
+import type {
+  AdminUser,
+  LedgerAccount,
+  LedgerAccountPage,
+} from "@/lib/admin-api";
 import { listAccounts, searchUsers } from "@/lib/admin-api";
 import { inputClass } from "@/components/admin/ui";
 
@@ -139,10 +143,11 @@ export function LedgerAccountPicker({
       let cursor: string | null = null;
 
       do {
-        const page =
-          typeof listAccounts === "function"
-            ? await listAccounts(undefined, cursor ?? undefined, 200)
-            : { data: [], nextCursor: null };
+        const page: LedgerAccountPage = await listAccounts(
+          undefined,
+          cursor ?? undefined,
+          200,
+        );
         if (!active) return;
         all.push(...page.data);
         if (!page.nextCursor || seenCursors.has(page.nextCursor)) {
