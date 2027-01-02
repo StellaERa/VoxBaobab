@@ -55,7 +55,8 @@ export default function UsagePage() {
   async function goNext() {
     if (!hasNext) return;
     if (pageIndex + 1 >= pages.length) {
-      await query.fetchNextPage();
+      const result = await query.fetchNextPage();
+      if (!result.isSuccess) return;
     }
     setPageIndex((index) => index + 1);
   }

@@ -3,7 +3,7 @@ import { z } from "zod";
 // The development default for the API base URL (port 6100) aligns with the
 // backend's configured PORT (see backend/.env.example), so `npm run dev` on
 // the frontend reaches a locally running backend with no configuration.
-const DEV_API_BASE_URL = "http://localhost:6100";
+export const DEV_API_BASE_URL = "http://localhost:6100";
 const FALLBACK_APP_BASE_URL = "https://managehub.app";
 
 /**

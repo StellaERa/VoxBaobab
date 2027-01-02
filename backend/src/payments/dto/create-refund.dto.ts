@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { MinorUnits } from '../utils/minor-units.decorator';
 
 export class CreateRefundDto {
@@ -12,5 +12,6 @@ export class CreateRefundDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
   reason: string;
 }
