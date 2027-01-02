@@ -17,11 +17,18 @@ export function railLabel(rail: string): string {
 
 // Convert a major-unit amount ("12.50") to integer minor units using the currency exponent.
 export function toMinorUnits(amount: string, exponent: number): number {
+  if (!Number.isInteger(exponent) || exponent < 0 || exponent > 18) {
+    throw new Error('Invalid currency exponent');
+  }
   const [whole, frac = ''] = amount.trim().split('.');
   if (!/^\d+$/.test(whole) || !/^\d*$/.test(frac) || frac.length > exponent) {
     throw new Error('Invalid amount');
   }
-  return Number(whole + frac.padEnd(exponent, '0'));
+  const value = Number(whole + frac.padEnd(exponent, '0'));
+  if (!Number.isSafeInteger(value)) {
+    throw new Error('Amount is too large');
+  }
+  return value;
 }
 
 // Combine an external abort signal with a request timeout, so the timeout really cancels fetch.
