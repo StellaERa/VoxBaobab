@@ -253,7 +253,7 @@ impl PaymentEscrowContract {
         let admin = load_admin(&env)?;
         admin.require_auth();
         bump_instance_ttl(&env);
-        if Self::is_paused(&env) {
+        if Self::is_paused(env.clone()) {
             return Ok(());
         }
         env.storage().instance().set(&DataKey::Paused, &true);
@@ -267,7 +267,7 @@ impl PaymentEscrowContract {
         let admin = load_admin(&env)?;
         admin.require_auth();
         bump_instance_ttl(&env);
-        if !Self::is_paused(&env) {
+        if !Self::is_paused(env.clone()) {
             return Ok(());
         }
         env.storage().instance().set(&DataKey::Paused, &false);
