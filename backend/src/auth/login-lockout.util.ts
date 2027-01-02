@@ -5,17 +5,32 @@ export class LoginLockout {
   private failures = new Map<string, { count: number; until?: number }>();
   constructor(private maxAttempts = 5, private lockMs = 15 * 60_000) {}
 
+  private key(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
   isLocked(email: string): boolean {
-    const f = this.failures.get(email);
-    return !!f?.until && f.until > Date.now();
+    const key = this.key(email);
+    const f = this.failures.get(key);
+    if (!f?.until) return false;
+    if (f.until > Date.now()) return true;
+    this.failures.delete(key);
+    return false;
   }
   recordFailure(email: string): void {
-    const f = this.failures.get(email) ?? { count: 0 };
+    const key = this.key(email);
+    const now = Date.now();
+    let f = this.failures.get(key);
+    if (f?.until && f.until <= now) {
+      this.failures.delete(key);
+      f = undefined;
+    }
+    f ??= { count: 0 };
     f.count += 1;
-    if (f.count >= this.maxAttempts) { f.until = Date.now() + this.lockMs; f.count = 0; }
-    this.failures.set(email, f);
+    if (f.count >= this.maxAttempts) { f.until = now + this.lockMs; f.count = 0; }
+    this.failures.set(key, f);
   }
-  reset(email: string): void { this.failures.delete(email); }
+  reset(email: string): void { this.failures.delete(this.key(email)); }
 }
 
 /** #2079: password-reset token; store only the hash, email the raw token. */
