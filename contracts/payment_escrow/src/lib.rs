@@ -43,6 +43,18 @@ pub enum EscrowState {
     Completed = 4,
 }
 
+impl EscrowState {
+    /// Numeric status code returned by `get_status`.
+    fn code(&self) -> u32 {
+        match self {
+            EscrowState::Locked => 1,
+            EscrowState::Released => 2,
+            EscrowState::Refunded => 3,
+            EscrowState::Completed => 4,
+        }
+    }
+}
+
 #[contracttype]
 #[derive(Clone, Debug)]
 pub struct Escrow {
@@ -529,12 +541,7 @@ impl PaymentEscrowContract {
             .get(&DataKey::Escrow(payer, escrow_id))
             .ok_or(Error::NotFound)?;
 
-        match escrow.state {
-            EscrowState::Locked => Ok(1),
-            EscrowState::Released => Ok(2),
-            EscrowState::Refunded => Ok(3),
-            EscrowState::Completed => Ok(4),
-        }
+        Ok(escrow.state.code())
     }
 }
 
