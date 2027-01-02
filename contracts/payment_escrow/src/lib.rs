@@ -25,6 +25,12 @@ fn bump_instance_ttl(env: &Env) {
         .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
 }
 
+fn extend_escrow_ttl(env: &Env, key: &DataKey) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+}
+
 /// On-chain escrow status codes.
 /// Maps to backend EscrowStatus enum: 0=NotFound, 1=Locked, 2=Released, 3=Refunded, 4=Completed.
 #[contracttype]
@@ -139,6 +145,7 @@ fn refund_escrow(
     );
     escrow.state = EscrowState::Refunded;
     env.storage().persistent().set(&key, &escrow);
+    extend_escrow_ttl(&env, &key);
     events::emit_refunded(env, escrow_id, &escrow.beneficiary);
     Ok(remaining)
 }
@@ -396,6 +403,7 @@ impl PaymentEscrowContract {
         };
 
         env.storage().persistent().set(&key, &escrow);
+    extend_escrow_ttl(&env, &key);
         events::emit_created(&env, &escrow_id, &payer, &beneficiary);
         Ok(())
     }
@@ -433,6 +441,7 @@ impl PaymentEscrowContract {
         escrow.released = escrow.amount;
         escrow.state = EscrowState::Released;
         env.storage().persistent().set(&key, &escrow);
+    extend_escrow_ttl(&env, &key);
         events::emit_released(&env, &escrow_id, &escrow.beneficiary);
         Ok(())
     }
@@ -482,6 +491,7 @@ impl PaymentEscrowContract {
             escrow.state = EscrowState::Completed;
         }
         env.storage().persistent().set(&key, &escrow);
+    extend_escrow_ttl(&env, &key);
         events::emit_partial_release(&env, &escrow_id, &escrow.beneficiary, amount);
         Ok(())
     }
