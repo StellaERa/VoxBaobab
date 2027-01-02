@@ -42,6 +42,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [submitting, setSubmitting] = useState(false);
 
   const isLogin = mode === "login";
+  const returnToParam =
+    searchParams.get("returnTo") ?? searchParams.get("next");
+  const switchHref = returnToParam
+    ? `${isLogin ? "/register" : "/login"}?returnTo=${encodeURIComponent(returnToParam)}`
+    : isLogin
+      ? "/register"
+      : "/login";
   const passwordBytes = passwordByteLength(password);
   const strength = passwordStrength(password);
   const passwordDescribedBy = [
@@ -288,14 +295,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {isLogin ? (
           <>
             Don&apos;t have an account?{" "}
-            <Link href="/register" className="underline">
+            <Link href={switchHref} className="underline">
               Create one
             </Link>
           </>
         ) : (
           <>
             Already have an account?{" "}
-            <Link href="/login" className="underline">
+            <Link href={switchHref} className="underline">
               Sign in
             </Link>
           </>
