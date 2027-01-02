@@ -195,7 +195,7 @@ export function getPaymentsPage(
 }
 
 export function getPayment(id: string): Promise<Payment> {
-  return apiFetch<Payment>(`/payments/${id}`);
+  return apiFetch<Payment>(`/payments/${encodeURIComponent(id)}`);
 }
 
 export function listPayments(
@@ -215,13 +215,15 @@ export function verifyPaymentReturn(
   id: string,
 ): Promise<{ payment: Payment; verified: boolean }> {
   return apiFetch<{ payment: Payment; verified: boolean }>(
-    `/payments/${id}/verify-return`,
+    `/payments/${encodeURIComponent(id)}/verify-return`,
     { method: "POST" },
   );
 }
 
 export function cancelPayment(id: string): Promise<Payment> {
-  return apiFetch<Payment>(`/payments/${id}/cancel`, { method: "POST" });
+  return apiFetch<Payment>(`/payments/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
 }
 
 // ── metered usage (FE-109) ───────────────────────────────────────────────
@@ -282,7 +284,7 @@ export function forceReconcilePayment(
   id: string,
 ): Promise<Payment> {
   return apiFetch<Payment>(
-    `/payments/admin/${id}/force-reconcile`,
+    `/payments/admin/${encodeURIComponent(id)}/force-reconcile`,
     { method: "POST" },
   );
 }
@@ -292,7 +294,7 @@ export function resolvePaymentManually(
   resolution: string,
 ): Promise<Payment> {
   return apiFetch<Payment>(
-    `/payments/admin/${id}/resolve-manually`,
+    `/payments/admin/${encodeURIComponent(id)}/resolve-manually`,
     { method: "POST", body: JSON.stringify({ resolution }) },
   );
 }
@@ -302,7 +304,7 @@ export function voidPayment(
   reason: string,
 ): Promise<Payment> {
   return apiFetch<Payment>(
-    `/payments/admin/${id}/void`,
+    `/payments/admin/${encodeURIComponent(id)}/void`,
     { method: "POST", body: JSON.stringify({ reason }) },
   );
 }
@@ -315,7 +317,7 @@ export function requestRefund(
   reason: string,
 ): Promise<RequestRefundResponse> {
   return apiFetch<RequestRefundResponse>(
-    `/payments/admin/${paymentId}/refunds`,
+    `/payments/admin/${encodeURIComponent(paymentId)}/refunds`,
     { method: "POST", body: JSON.stringify({ amount, reason }) },
   );
 }
