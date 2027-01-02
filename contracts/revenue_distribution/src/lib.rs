@@ -86,7 +86,6 @@ pub enum Error {
 #[contract]
 pub struct RevenueDistributionContract;
 
-fn bump_instance_ttl(env: &Env) {
 fn load_admin(env: &Env) -> Result<Address, Error> {
     env.storage()
         .instance()
@@ -109,7 +108,7 @@ fn require_stored_admin(env: &Env, admin: &Address) -> Result<(), Error> {
     Ok(())
 }
 
-fn bump_ttl(env: &Env) {
+fn bump_instance_ttl(env: &Env) {
     env.storage()
         .instance()
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
