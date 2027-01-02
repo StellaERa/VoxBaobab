@@ -71,7 +71,8 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 500, 502, 503, 504]);
 
 function isRetryableMethod(init: RequestInit): boolean {
-  return (init.method ?? "GET").toUpperCase() === "GET";
+  const method = (init.method ?? "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
 }
 
 function isAbortError(error: unknown): boolean {

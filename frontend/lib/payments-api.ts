@@ -158,7 +158,7 @@ function apiFetch<T>(
     body: init?.body,
     idempotencyKey,
     // One extra attempt for idempotent methods on network errors or
-    // transient response statuses; request() limits it to GET.
+    // transient response statuses; request() limits it to GET/HEAD.
     retriable: true,
   });
 }
