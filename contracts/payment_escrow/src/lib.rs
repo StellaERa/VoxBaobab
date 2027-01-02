@@ -729,7 +729,6 @@ mod partial_release_test {
             PaymentEscrowContractArgs::__constructor(&admin,),
         );
         let client = PaymentEscrowContractClient::new(&env, &id);
-        let admin = Address::generate(&env);
         client.initialize(&admin);
         let payer = Address::generate(&env);
         let token = env
@@ -860,7 +859,6 @@ mod model_test {
                 PaymentEscrowContractArgs::__constructor(&admin,),
             );
             let client = PaymentEscrowContractClient::new(&env, &cid);
-            let admin = Address::generate(&env);
             client.initialize(&admin);
             let payer = Address::generate(&env);
             let ben = Address::generate(&env);
