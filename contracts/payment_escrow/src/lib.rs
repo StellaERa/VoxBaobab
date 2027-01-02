@@ -253,6 +253,9 @@ impl PaymentEscrowContract {
         let admin = load_admin(&env)?;
         admin.require_auth();
         bump_instance_ttl(&env);
+        if is_paused(&env) {
+            return Ok(());
+        }
         env.storage().instance().set(&DataKey::Paused, &true);
         env.events()
             .publish((symbol_short!("escrow"), symbol_short!("paused")), admin);
@@ -264,6 +267,9 @@ impl PaymentEscrowContract {
         let admin = load_admin(&env)?;
         admin.require_auth();
         bump_instance_ttl(&env);
+        if !is_paused(&env) {
+            return Ok(());
+        }
         env.storage().instance().set(&DataKey::Paused, &false);
         env.events()
             .publish((symbol_short!("escrow"), symbol_short!("unpaused")), admin);
