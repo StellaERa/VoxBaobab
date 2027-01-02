@@ -284,18 +284,7 @@ impl RevenueDistributionContract {
         }
 
         // Validate that basis points sum to exactly TOTAL_BASIS_POINTS.
-        let mut total: u32 = 0;
-        for r in recipients.iter() {
-            if r.basis_points == 0 {
-                return Err(Error::InvalidShare);
-            }
-            total = total
-                .checked_add(r.basis_points)
-                .ok_or(Error::ArithmeticOverflow)?;
-        }
-        if total != TOTAL_BASIS_POINTS {
-            return Err(Error::InvalidBasisPoints);
-        }
+        beneficiary_validation::validate_basis_points(&recipients)?;
 
         let previous: u32 = env
             .storage()
